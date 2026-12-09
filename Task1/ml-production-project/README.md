@@ -33,12 +33,19 @@ uv run python run.py predict
 
 Set `APP_ENV`, `LOG_LEVEL`, `MODEL_PATH`, `TEST_SIZE`, `RANDOM_STATE`,
 `MODEL_MAX_ITER`, and `PREDICTION_SAMPLE_INDEX` in a local `.env` file (see
-`.env.example`) to configure the application.
+`.env.example`) to configure the application. Pydantic validates these
+settings before the workflow starts.
 
 By default, the workflow uses a fixed random seed and stratified 80/20 split.
 It fits scaling only on the training partition, reports held-out classification
 metrics, saves the fitted pipeline, then reloads that artifact for sample
 inference.
+
+Run the automated tests with:
+
+```bash
+uv run pytest
+```
 
 Run the configured formatters, linter, and pre-commit hooks with:
 
