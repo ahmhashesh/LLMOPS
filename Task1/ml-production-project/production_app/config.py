@@ -30,7 +30,25 @@ except ValueError as error:
 if RANDOM_STATE < 0:
     raise ValueError("RANDOM_STATE must be a non-negative integer")
 
-_default_model_path = PROJECT_ROOT / "models" / "breast_cancer_logistic_regression.joblib"
+try:
+    MODEL_MAX_ITER = int(os.getenv("MODEL_MAX_ITER", "1000"))
+except ValueError as error:
+    raise ValueError("MODEL_MAX_ITER must be a positive integer") from error
+if MODEL_MAX_ITER < 1:
+    raise ValueError("MODEL_MAX_ITER must be a positive integer")
+
+try:
+    PREDICTION_SAMPLE_INDEX = int(os.getenv("PREDICTION_SAMPLE_INDEX", "0"))
+except ValueError as error:
+    raise ValueError(
+        "PREDICTION_SAMPLE_INDEX must be a non-negative integer"
+    ) from error
+if PREDICTION_SAMPLE_INDEX < 0:
+    raise ValueError("PREDICTION_SAMPLE_INDEX must be a non-negative integer")
+
+_default_model_path = (
+    PROJECT_ROOT / "models" / "breast_cancer_logistic_regression.joblib"
+)
 _configured_model_path = Path(
     os.getenv("MODEL_PATH", str(_default_model_path))
 ).expanduser()

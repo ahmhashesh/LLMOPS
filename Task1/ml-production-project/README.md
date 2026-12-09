@@ -31,10 +31,21 @@ without retraining:
 uv run python run.py predict
 ```
 
-Set `APP_ENV`, `LOG_LEVEL`, `MODEL_PATH`, `TEST_SIZE`, and `RANDOM_STATE` in a
-local `.env` file (see `.env.example`) to configure the application.
+Set `APP_ENV`, `LOG_LEVEL`, `MODEL_PATH`, `TEST_SIZE`, `RANDOM_STATE`,
+`MODEL_MAX_ITER`, and `PREDICTION_SAMPLE_INDEX` in a local `.env` file (see
+`.env.example`) to configure the application.
 
-The workflow uses a fixed random seed and a stratified 80/20 split. It fits
-scaling only on the training partition, reports held-out classification
-metrics, demonstrates a sample prediction, and saves the fitted pipeline to
-`models/breast_cancer_logistic_regression.joblib`.
+By default, the workflow uses a fixed random seed and stratified 80/20 split.
+It fits scaling only on the training partition, reports held-out classification
+metrics, saves the fitted pipeline, then reloads that artifact for sample
+inference.
+
+Run the configured formatters, linter, and pre-commit hooks with:
+
+```bash
+uv run ruff check --fix
+uv run ruff format
+uv run black --check production_app run.py
+uv run pre-commit install --config .pre-commit-config.yaml --install-hooks
+uv run pre-commit run --config .pre-commit-config.yaml --files production_app/*.py run.py
+```

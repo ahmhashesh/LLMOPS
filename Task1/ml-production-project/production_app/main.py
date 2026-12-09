@@ -3,7 +3,11 @@
 import argparse
 import logging
 
-from production_app.config import APP_ENV, MODEL_PATH
+from production_app.config import (
+    APP_ENV,
+    MODEL_PATH,
+    PREDICTION_SAMPLE_INDEX,
+)
 from production_app.data import load_dataset, split_dataset
 from production_app.evaluation import evaluate_model
 from production_app.logging_config import configure_logging
@@ -26,33 +30,41 @@ def train_workflow() -> None:
     )
     save_model(model)
 
+    saved_model = load_model()
     label, probabilities = predict_sample(
-        model,
+        saved_model,
         split.test_features[0],
         dataset.target_names,
     )
-    logger.info("Loaded %d samples with %d features", *dataset.features.shape)
-    logger.info("Held-out accuracy: %.3f", results.accuracy)
     logger.info("Classification report:\n%s", results.report)
-    logger.info("Confusion matrix: %s", results.confusion)
     logger.info("Sample prediction: %s (probabilities: %s)", label, probabilities)
-    logger.info("Saved model to %s", MODEL_PATH)
+    logger.info("Training workflow completed; artifact is available at %s", MODEL_PATH)
 
 
-def predict_workflow(sample_index: int = 0) -> None:
+def predict_workflow(sample_index: int = PREDICTION_SAMPLE_INDEX) -> None:
     """Load the saved pipeline and predict a dataset sample without training."""
-    dataset = load_dataset()
-    if not 0 <= sample_index < len(dataset.features):
-        raise ValueError(
-            f"sample_index must be between 0 and {len(dataset.features) - 1}"
+    try:
+        dataset = load_dataset()
+        if not 0 <= sample_index < len(dataset.features):
+            raise ValueError(
+                f"sample_index must be between 0 and {len(dataset.features) - 1}"
+            )
+        model = load_model()
+        label, probabilities = predict_sample(
+            model,
+            dataset.features[sample_index],
+            dataset.target_names,
         )
-
-    model = load_model()
-    label, probabilities = predict_sample(
-        model,
-        dataset.features[sample_index],
-        dataset.target_names,
-    )
+    except FileNotFoundError:
+        logger.error("Train the model first; expected saved artifact at %s", MODEL_PATH)
+        raise SystemExit(1) from None
+    except ValueError as error:
+        logger.error(
+            "Prediction request failed for sample %d: %s",
+            sample_index,
+            error,
+        )
+        raise SystemExit(2) from None
     logger.info(
         "Prediction for dataset sample %d: %s (probabilities: %s)",
         sample_index,
@@ -74,7 +86,7 @@ def main() -> None:
     parser.add_argument(
         "--sample-index",
         type=int,
-        default=0,
+        default=PREDICTION_SAMPLE_INDEX,
         help="dataset row to predict when command is 'predict'",
     )
     args = parser.parse_args()
