@@ -24,6 +24,16 @@ Run the end-to-end workflow:
 uv run python run.py
 ```
 
+This trains and saves the model. To load the saved model and predict a sample
+without retraining:
+
+```bash
+uv run python run.py predict
+```
+
+Set `APP_ENV`, `LOG_LEVEL`, `MODEL_PATH`, `TEST_SIZE`, and `RANDOM_STATE` in a
+local `.env` file (see `.env.example`) to configure the application.
+
 The workflow uses a fixed random seed and a stratified 80/20 split. It fits
 scaling only on the training partition, reports held-out classification
 metrics, demonstrates a sample prediction, and saves the fitted pipeline to
