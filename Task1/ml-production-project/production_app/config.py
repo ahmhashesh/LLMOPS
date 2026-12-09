@@ -18,10 +18,10 @@ load_dotenv(PROJECT_ROOT / ".env")
 class Settings(BaseModel):
     """Validated runtime settings loaded from environment variables."""
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, validate_default=True)
 
     app_env: str = Field(default="development", min_length=1)
-    log_level: str = "INFO"
+    log_level: str = Field(default_factory=lambda: os.getenv("LOG_LEVEL", "INFO"))
     model_path: Path = _DEFAULT_MODEL_PATH
     test_size: float = Field(default=0.2, gt=0, lt=1)
     random_state: int = Field(default=42, ge=0)
@@ -61,7 +61,6 @@ def load_settings() -> Settings:
     return Settings.model_validate(
         {
             "app_env": os.getenv("APP_ENV", "development"),
-            "log_level": os.getenv("LOG_LEVEL", "INFO"),
             "model_path": os.getenv("MODEL_PATH", str(_DEFAULT_MODEL_PATH)),
             "test_size": os.getenv("TEST_SIZE", "0.2"),
             "random_state": os.getenv("RANDOM_STATE", "42"),

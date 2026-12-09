@@ -28,6 +28,14 @@ def test_settings_load_environment_values(monkeypatch: pytest.MonkeyPatch) -> No
     assert settings.prediction_sample_index == 3
 
 
+def test_settings_reads_log_level_from_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LOG_LEVEL", "warning")
+
+    assert Settings().log_level == "WARNING"
+
+
 @pytest.mark.parametrize(
     ("field", "value"),
     [

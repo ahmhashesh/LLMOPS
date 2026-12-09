@@ -10,4 +10,5 @@ def configure_logging(level: int | None = None) -> None:
     logging.basicConfig(
         level=LOG_LEVEL if level is None else level,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        force=True,
     )
