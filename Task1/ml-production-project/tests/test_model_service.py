@@ -8,9 +8,15 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-from production_app import main
+from production_app import main, model_service
 from production_app.data import Dataset
-from production_app.model_service import load_model, predict_sample, save_model
+from production_app.model_service import (
+    load_model,
+    predict_from_saved_model,
+    predict_sample,
+    save_configured_model,
+    save_model,
+)
 
 
 def create_fitted_pipeline() -> Pipeline:
@@ -42,6 +48,32 @@ def test_saved_pipeline_preserves_prediction(tmp_path: Path) -> None:
     )
 
 
+def test_configured_onnx_model_preserves_prediction(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    model = create_fitted_pipeline()
+    sample = np.array([0.1, 0.2], dtype=np.float64)
+    target_names = ("negative", "positive")
+    artifact = tmp_path / "models" / "classifier.onnx"
+    monkeypatch.setattr(model_service, "MODEL_FORMAT", "onnx")
+    monkeypatch.setattr(model_service, "MODEL_PATH", artifact)
+
+    save_configured_model(model)
+    actual_label, actual_probabilities = predict_from_saved_model(
+        sample,
+        target_names,
+    )
+
+    expected_label, expected_probabilities = predict_sample(
+        model,
+        sample,
+        target_names,
+    )
+    assert actual_label == expected_label
+    assert actual_probabilities == pytest.approx(expected_probabilities, abs=1e-5)
+
+
 @pytest.mark.parametrize(
     "sample",
     [
@@ -69,7 +101,18 @@ def test_prediction_workflow_does_not_retrain(
         target_names=("negative", "positive"),
     )
     monkeypatch.setattr(main, "load_dataset", lambda: dataset)
-    monkeypatch.setattr(main, "load_model", create_fitted_pipeline)
+
+    def fake_saved_prediction(
+        sample: NDArray[np.float64],
+        target_names: tuple[str, ...],
+    ) -> tuple[str, dict[str, float]]:
+        return "negative", {"negative": 0.8, "positive": 0.2}
+
+    monkeypatch.setattr(
+        main,
+        "predict_from_saved_model",
+        fake_saved_prediction,
+    )
 
     def fail_if_training_is_called(*args: object, **kwargs: object) -> None:
         pytest.fail("prediction workflow must not train a model")

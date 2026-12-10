@@ -34,8 +34,8 @@ The application uses a straightforward **Logistic Regression** classifier:
 4. Fit `LogisticRegression` with `max_iter=1000` and `random_state=42` by
    default.
 5. Evaluate on the held-out test set.
-6. Save the fitted scaler and classifier together as one scikit-learn pipeline
-   using joblib.
+6. Save the fitted scaler and classifier together as one artifact, using the
+   configured format: joblib or ONNX.
 
 With the default settings, the notebook and application produce **0.982 test
 accuracy** on 114 held-out samples. The confusion matrix below uses label order
@@ -72,7 +72,7 @@ ml-production-project/
 │   ├── evaluation.py          # Held-out classification metrics
 │   ├── model_service.py       # Save/load artifact and predict
 │   └── main.py                # Training and prediction workflows
-├── models/                    # Generated joblib artifact (git-ignored)
+├── models/                    # Generated joblib/ONNX artifact (git-ignored)
 ├── tests/                     # Configuration, logging, and model tests
 ├── run.py                     # Command-line entry point
 ├── .env.example               # Safe template for local settings
@@ -100,15 +100,17 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 On Windows, use the PowerShell installer from the
 [uv installation guide](https://docs.astral.sh/uv/getting-started/installation/).
 
-Then clone the repository, enter the project directory, install Python 3.14,
-and sync the locked project dependencies:
+Clone the repository using its Git-host URL, then enter this project directory
+from the repository root, install Python 3.14, and sync the locked dependencies:
 
 ```bash
 git clone <repository-url>
-cd ml-production-project
+cd Task1/ml-production-project
 uv python install 3.14
 uv sync --locked
 ```
+
+Replace `<repository-url>` with the clone URL shown by your Git host.
 
 `uv sync --locked` creates the project environment and installs the runtime and
 development dependencies from `uv.lock`. Confirm the environment:
@@ -139,7 +141,8 @@ Edit `.env` before running if you want to change the defaults:
 | --- | --- | --- |
 | `APP_ENV` | `development` | Application environment label in logs |
 | `LOG_LEVEL` | `INFO` | Minimum logging severity (`DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL`) |
-| `MODEL_PATH` | `models/breast_cancer_logistic_regression.joblib` | Where the fitted pipeline is saved and loaded |
+| `MODEL_FORMAT` | `joblib` | Artifact format: `joblib` or `onnx` |
+| `MODEL_PATH` | `models/breast_cancer_logistic_regression.joblib` | Shared model path; the extension follows `MODEL_FORMAT` |
 | `TEST_SIZE` | `0.2` | Fraction of the dataset held out for testing |
 | `RANDOM_STATE` | `42` | Seed for reproducible stratified splitting |
 | `MODEL_MAX_ITER` | `1000` | Logistic Regression maximum iterations |
@@ -147,7 +150,11 @@ Edit `.env` before running if you want to change the defaults:
 
 The `.env` file is ignored by Git; do not commit local secrets or settings.
 Process environment variables take precedence over values in `.env`.
-`MODEL_PATH` may be absolute or relative to the project directory.
+`MODEL_PATH` may be absolute or relative to the project directory. The
+application replaces its extension with `.joblib` or `.onnx` according to
+`MODEL_FORMAT`. Choose the format before training; prediction uses the same
+setting to load the matching artifact. The ONNX model is executed with ONNX
+Runtime's CPU provider.
 
 ## Run training and evaluation
 
@@ -158,30 +165,41 @@ uv run python run.py train
 ```
 
 The command loads and splits the dataset, fits the scaler and classifier,
-reports held-out metrics, and writes the fitted pipeline to `MODEL_PATH`.
-Running `uv run python run.py` without a command also starts training.
+reports held-out metrics, and writes the fitted pipeline using `MODEL_FORMAT`.
+With the default `joblib` format it writes to `MODEL_PATH`. Running
+`uv run python run.py` without a command also starts training.
 
 By default, the training workflow then reloads the saved artifact and predicts
 one held-out sample as a basic persistence check.
 
+To select ONNX, edit `.env` before training:
+
+```dotenv
+MODEL_FORMAT=onnx
+```
+
+Then run the same training command. The training pipeline is converted to ONNX
+and saved to the `MODEL_PATH` location with an `.onnx` extension; the post-save
+check loads it with ONNX Runtime.
+
 ## Predict with the saved model
 
-After training has created the artifact, run:
+After training has created the artifact in the selected format, run:
 
 ```bash
 uv run python run.py predict
 ```
 
-Prediction loads the saved pipeline and predicts the configured dataset row;
-it does **not** retrain the model. To choose another row, pass a zero-based
-index:
+Prediction loads the saved artifact (joblib or ONNX) and predicts the
+configured dataset row; it does **not** retrain the model. To choose another
+row, pass a zero-based index:
 
 ```bash
 uv run python run.py predict --sample-index 10
 ```
 
 If the artifact does not exist, run the training command first. The default
-artifact is stored under `models/`, which is excluded from version control.
+artifact location is under `models/`, which is excluded from version control.
 
 ## Run tests
 

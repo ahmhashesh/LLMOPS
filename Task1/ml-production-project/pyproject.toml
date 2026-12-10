@@ -8,9 +8,12 @@ authors = [
 ]
 requires-python = ">=3.14"
 dependencies = [
+    "onnxruntime>=1.23,<2",
     "pydantic>=2,<3",
     "python-dotenv>=1.0,<2",
-    "scikit-learn>=1.8,<2",
+    # skl2onnx 1.20.0 imports estimators removed in scikit-learn 1.10.
+    "scikit-learn>=1.8,<1.10",
+    "skl2onnx>=1.19,<2",
 ]
 
 [project.scripts]

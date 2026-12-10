@@ -11,7 +11,10 @@ from production_app.config import (
 from production_app.data import load_dataset, split_dataset
 from production_app.evaluation import evaluate_model
 from production_app.logging_config import configure_logging
-from production_app.model_service import load_model, predict_sample, save_model
+from production_app.model_service import (
+    predict_from_saved_model,
+    save_configured_model,
+)
 from production_app.training import train_model
 
 logger = logging.getLogger(__name__)
@@ -28,17 +31,17 @@ def train_workflow() -> None:
         split.test_targets,
         dataset.target_names,
     )
-    save_model(model)
-
-    saved_model = load_model()
-    label, probabilities = predict_sample(
-        saved_model,
+    save_configured_model(model)
+    label, probabilities = predict_from_saved_model(
         split.test_features[0],
         dataset.target_names,
     )
     logger.info("Classification report:\n%s", results.report)
     logger.info("Sample prediction: %s (probabilities: %s)", label, probabilities)
-    logger.info("Training workflow completed; artifact is available at %s", MODEL_PATH)
+    logger.info(
+        "Training workflow completed; artifact is available at %s",
+        MODEL_PATH,
+    )
 
 
 def predict_workflow(sample_index: int = PREDICTION_SAMPLE_INDEX) -> None:
@@ -49,14 +52,15 @@ def predict_workflow(sample_index: int = PREDICTION_SAMPLE_INDEX) -> None:
             raise ValueError(
                 f"sample_index must be between 0 and {len(dataset.features) - 1}"
             )
-        model = load_model()
-        label, probabilities = predict_sample(
-            model,
+        label, probabilities = predict_from_saved_model(
             dataset.features[sample_index],
             dataset.target_names,
         )
     except FileNotFoundError:
-        logger.error("Train the model first; expected saved artifact at %s", MODEL_PATH)
+        logger.error(
+            "Train the model first; expected saved artifact at %s",
+            MODEL_PATH,
+        )
         raise SystemExit(1) from None
     except ValueError as error:
         logger.error(
