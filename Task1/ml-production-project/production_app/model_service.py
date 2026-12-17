@@ -67,7 +67,16 @@ def load_model(path: Path = MODEL_PATH) -> Pipeline:
 
 
 def load_configured_model() -> Pipeline | onnxruntime.InferenceSession:
-    """Load the configured model artifact in its selected serialization format."""
+    """Load the configured model artifact in its selected format.
+
+    Returns:
+        A fitted scikit-learn pipeline for joblib artifacts or an ONNX Runtime
+        inference session for ONNX artifacts.
+
+    Raises:
+        ModelUnavailableError: If the artifact is missing, malformed, or cannot
+            be loaded.
+    """
     try:
         if MODEL_FORMAT == "onnx":
             return load_onnx_model(MODEL_PATH)
@@ -145,7 +154,19 @@ def predict_from_saved_model(
     sample: NDArray[np.float64],
     target_names: tuple[str, ...],
 ) -> tuple[str, dict[str, float]]:
-    """Load the configured artifact and predict one sample without training."""
+    """Load the configured artifact and predict one sample without training.
+
+    Args:
+        sample: One numeric observation in the model's feature order.
+        target_names: Readable class labels in model class-index order.
+
+    Returns:
+        The readable predicted label and its class-probability mapping.
+
+    Raises:
+        ModelUnavailableError: If the configured artifact cannot be loaded.
+        ValueError: If the sample or model output is invalid.
+    """
     model = load_configured_model()
     if isinstance(model, onnxruntime.InferenceSession):
         return predict_onnx_sample(

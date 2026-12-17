@@ -31,7 +31,16 @@ async def validation_error_handler(
     _request: Request,
     error: RequestValidationError,
 ) -> JSONResponse:
-    """Return helpful validation details without echoing request values."""
+    """Return a safe HTTP 422 response for request validation failures.
+
+    Args:
+        _request: The incoming HTTP request.
+        error: FastAPI's parsed request-validation error.
+
+    Returns:
+        A JSON response containing each error's type, location, and message
+        without echoing submitted values.
+    """
     details = [
         {
             "type": item["type"],
@@ -48,7 +57,12 @@ async def validation_error_handler(
 
 @app.get("/health", response_model=HealthResponse)
 def health() -> HealthResponse | JSONResponse:
-    """Report whether the configured model artifact can be loaded."""
+    """Report whether the configured model artifact can be loaded.
+
+    Returns:
+        A healthy response when loading succeeds. Otherwise, a JSON response
+        with HTTP 503 and an unavailable-model status.
+    """
     try:
         load_configured_model()
     except ModelUnavailableError:
@@ -62,7 +76,18 @@ def health() -> HealthResponse | JSONResponse:
 
 @app.post("/predict", response_model=PredictionResponse)
 def predict(request: PredictionRequest) -> PredictionResponse:
-    """Predict one observation using the configured saved pipeline."""
+    """Predict one observation using the configured saved pipeline.
+
+    Args:
+        request: A validated request containing all 30 named Task 01 features.
+
+    Returns:
+        The predicted class index and its readable label.
+
+    Raises:
+        HTTPException: HTTP 503 when the model is unavailable, or HTTP 500
+            when inference cannot produce a valid prediction.
+    """
     try:
         label, _ = predict_from_saved_model(
             np.asarray(request.feature_vector(), dtype=np.float64),

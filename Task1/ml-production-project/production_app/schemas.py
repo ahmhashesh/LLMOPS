@@ -157,7 +157,11 @@ class PredictionRequest(BaseModel):
     )
 
     def feature_vector(self) -> tuple[float, ...]:
-        """Return features in the saved pipeline's expected dataset order."""
+        """Return features in the saved pipeline's expected dataset order.
+
+        Returns:
+            A 30-element tuple whose values correspond to ``FEATURE_NAMES``.
+        """
         values = self.model_dump(by_alias=True)
         return tuple(float(values[name]) for name in FEATURE_NAMES)
 
