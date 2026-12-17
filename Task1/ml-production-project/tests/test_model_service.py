@@ -11,6 +11,8 @@ from sklearn.preprocessing import StandardScaler
 from production_app import main, model_service
 from production_app.data import Dataset
 from production_app.model_service import (
+    ModelUnavailableError,
+    load_configured_model,
     load_model,
     predict_from_saved_model,
     predict_sample,
@@ -46,6 +48,19 @@ def test_saved_pipeline_preserves_prediction(tmp_path: Path) -> None:
     assert predict_sample(restored_model, sample, target_names) == predict_sample(
         model, sample, target_names
     )
+
+
+def test_configured_model_failure_is_safe(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setattr(model_service, "MODEL_FORMAT", "joblib")
+    monkeypatch.setattr(model_service, "MODEL_PATH", tmp_path / "missing.joblib")
+
+    with pytest.raises(ModelUnavailableError) as error:
+        load_configured_model()
+
+    assert str(error.value) == "Configured model artifact is unavailable"
 
 
 def test_configured_onnx_model_preserves_prediction(

@@ -64,6 +64,7 @@ ml-production-project/
 │   └── 01_exploration.ipynb   # Initial exploration and baseline validation
 ├── production_app/
 │   ├── __init__.py
+│   ├── api.py                 # FastAPI health and prediction endpoints
 │   ├── config.py              # Validated environment-based settings
 │   ├── logging_config.py      # Logging setup
 │   ├── data.py                # Dataset loading and train/test split
@@ -71,11 +72,17 @@ ml-production-project/
 │   ├── training.py            # Pipeline construction and fitting
 │   ├── evaluation.py          # Held-out classification metrics
 │   ├── model_service.py       # Save/load artifact and predict
+│   ├── schemas.py             # Pydantic request and response models
 │   └── main.py                # Training and prediction workflows
 ├── models/                    # Generated joblib/ONNX artifact (git-ignored)
-├── tests/                     # Configuration, logging, and model tests
+├── tests/
+│   ├── test_api.py            # FastAPI endpoint tests
+│   ├── test_config.py         # Configuration validation tests
+│   ├── test_logging_config.py # Logging configuration tests
+│   └── test_model_service.py  # Model persistence and prediction tests
 ├── run.py                     # Command-line entry point
 ├── .env.example               # Safe template for local settings
+├── .pre-commit-config.yaml    # Automated formatting and linting hooks
 ├── pyproject.toml             # Dependencies and tool configuration
 ├── uv.lock                    # Locked dependency versions
 └── README.md
@@ -104,13 +111,11 @@ Clone the repository using its Git-host URL, then enter this project directory
 from the repository root, install Python 3.14, and sync the locked dependencies:
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/ahmhashesh/LLMOPS.git
 cd Task1/ml-production-project
 uv python install 3.14
 uv sync --locked
 ```
-
-Replace `<repository-url>` with the clone URL shown by your Git host.
 
 `uv sync --locked` creates the project environment and installs the runtime and
 development dependencies from `uv.lock`. Confirm the environment:
@@ -200,6 +205,99 @@ uv run python run.py predict --sample-index 10
 
 If the artifact does not exist, run the training command first. The default
 artifact location is under `models/`, which is excluded from version control.
+
+## Use the FastAPI backend
+
+The API serves the configured saved model. Create the model artifact first if
+it does not already exist:
+
+```bash
+uv run python run.py train
+```
+
+Start the API from the project directory:
+
+```bash
+uv run uvicorn production_app.api:app --reload --reload-dir production_app
+```
+
+The server listens at `http://127.0.0.1:8000` by default. Interactive API
+documentation is available at:
+
+- Swagger UI: <http://127.0.0.1:8000/docs>
+- ReDoc: <http://127.0.0.1:8000/redoc>
+
+### Check API health
+
+Use `GET /health` to verify that the configured model artifact can be loaded:
+
+```bash
+curl http://127.0.0.1:8000/health
+```
+
+A healthy response has status `200`:
+
+```json
+{"status": "healthy", "model": "available"}
+```
+
+If the artifact is missing or cannot be loaded, the API returns status `503`:
+
+```json
+{"status": "unhealthy", "model": "unavailable"}
+```
+
+### Make a prediction
+
+Send one observation to `POST /predict`. The request must contain exactly the
+30 Task 01 feature names with numeric, finite values:
+
+```bash
+curl -X POST http://127.0.0.1:8000/predict \
+  -H "Content-Type: application/json" \
+  -d '{
+    "mean radius": 17.99,
+    "mean texture": 10.38,
+    "mean perimeter": 122.8,
+    "mean area": 1001.0,
+    "mean smoothness": 0.1184,
+    "mean compactness": 0.2776,
+    "mean concavity": 0.3001,
+    "mean concave points": 0.1471,
+    "mean symmetry": 0.2419,
+    "mean fractal dimension": 0.07871,
+    "radius error": 1.095,
+    "texture error": 0.9053,
+    "perimeter error": 8.589,
+    "area error": 153.4,
+    "smoothness error": 0.006399,
+    "compactness error": 0.04904,
+    "concavity error": 0.05373,
+    "concave points error": 0.01587,
+    "symmetry error": 0.03003,
+    "fractal dimension error": 0.006193,
+    "worst radius": 25.38,
+    "worst texture": 17.33,
+    "worst perimeter": 184.6,
+    "worst area": 2019.0,
+    "worst smoothness": 0.1622,
+    "worst compactness": 0.6656,
+    "worst concavity": 0.7119,
+    "worst concave points": 0.2654,
+    "worst symmetry": 0.4601,
+    "worst fractal dimension": 0.1189
+  }'
+```
+
+The response contains the predicted class index and readable label:
+
+```json
+{"predicted_class": 0, "label": "malignant"}
+```
+
+Malformed observations receive a `422` validation response. Prediction
+returns `503` when the configured model artifact is unavailable and `500` if
+the saved model cannot produce a valid prediction.
 
 ## Run tests
 

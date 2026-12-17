@@ -22,6 +22,10 @@ from production_app.config import (
 logger = logging.getLogger(__name__)
 
 
+class ModelUnavailableError(RuntimeError):
+    """Raised when the configured model artifact cannot be loaded."""
+
+
 def save_model(model: Pipeline, path: Path = MODEL_PATH) -> None:
     """Persist a fitted model, creating its parent directory when needed."""
     logger.info("Saving fitted model to %s", path)
@@ -60,6 +64,30 @@ def load_model(path: Path = MODEL_PATH) -> Pipeline:
         raise
     logger.info("Loaded fitted model from %s", path)
     return model
+
+
+def load_configured_model() -> Pipeline | onnxruntime.InferenceSession:
+    """Load the configured model artifact in its selected serialization format."""
+    try:
+        if MODEL_FORMAT == "onnx":
+            return load_onnx_model(MODEL_PATH)
+        return load_model(MODEL_PATH)
+    except (
+        FileNotFoundError,
+        OSError,
+        EOFError,
+        pickle.UnpicklingError,
+        TypeError,
+        NotFittedError,
+        RuntimeError,
+        ValueError,
+        ImportError,
+        AttributeError,
+    ) as error:
+        logger.error("Configured model artifact is unavailable")
+        raise ModelUnavailableError(
+            "Configured model artifact is unavailable"
+        ) from error
 
 
 def save_onnx_model(model: Pipeline, path: Path = MODEL_PATH) -> None:
@@ -118,13 +146,14 @@ def predict_from_saved_model(
     target_names: tuple[str, ...],
 ) -> tuple[str, dict[str, float]]:
     """Load the configured artifact and predict one sample without training."""
-    if MODEL_FORMAT == "onnx":
+    model = load_configured_model()
+    if isinstance(model, onnxruntime.InferenceSession):
         return predict_onnx_sample(
-            load_onnx_model(MODEL_PATH),
+            model,
             sample,
             target_names,
         )
-    return predict_sample(load_model(MODEL_PATH), sample, target_names)
+    return predict_sample(model, sample, target_names)
 
 
 def _prepare_prediction_input(
