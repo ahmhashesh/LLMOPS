@@ -1,0 +1,9 @@
+[project]
+name = "three-tier-app"
+version = "0.1.0"
+description = "Python API for the three-tier Docker application"
+requires-python = ">=3.12"
+dependencies = [
+    "flask==3.1.0",
+    "mysql-connector-python==9.1.0",
+]
